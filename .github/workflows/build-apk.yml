@@ -1,0 +1,44 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'zaban_amooz_mobile_build_kit.zip'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract project
+        run: |
+          mkdir -p extracted
+          unzip -o zaban_amooz_mobile_build_kit.zip -d extracted
+          find extracted -name '*.zip' -exec sh -c 'unzip -o "$1" -d "${1%.zip}"' _ {} \;
+          PROJECT=$(find extracted -name settings.gradle.kts -print -quit | xargs dirname)
+          test -n "$PROJECT"
+          cp -a "$PROJECT"/. .
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: zaban-amooz-apk
+          path: app/build/outputs/apk/debug/*.apk
